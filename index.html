@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>YEU MTUE CUA ANH</title>
+
+    <style>
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #05020a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            cursor: grab;
+        }
+
+        body:active {
+            cursor: grabbing;
+        }
+
+        #scene {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1000px;
+        }
+
+        .node {
+            position: absolute;
+            white-space: nowrap;
+            color: #ffb3da;
+            font-weight: 600;
+            font-size: 14px;
+            pointer-events: none;
+            will-change: transform, opacity;
+
+            text-shadow: 0 0 8px rgba(255, 105, 180, 0.8),
+                         0 0 16px rgba(255, 20, 147, 0.5);
+        }
+
+        #core-glow {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(255,20,147,0.2) 0%, rgba(0,0,0,0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            filter: blur(20px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="scene">
+        <div id="core-glow"></div>
+    </div>
+
+    <script>
+
+        const TOTAL_POINTS = 500;
+        const TEXT = "yeu mtue";
+        const scene = document.getElementById("scene");
+
+        const nodes = [];
+        const particles = [];
+
+        for (let i = 0; i < TOTAL_POINTS; i++) {
+            const el = document.createElement("div");
+            el.className = "node";
+            el.textContent = TEXT;
+            scene.appendChild(el);
+            nodes.push(el);
+
+            let rawU = Math.random();
+            let u = Math.PI + Math.sign(rawU - 0.5) * Math.pow(Math.abs(rawU - 0.5) * 2, 0.7) * Math.PI;
+
+            let v = Math.random() * Math.PI - Math.PI / 2;
+
+            let x = 16 * Math.pow(Math.sin(u), 3) * Math.cos(v);
+            let y = (13 * Math.cos(u) - 5 * Math.cos(2*u) - 2 * Math.cos(3*u) - Math.cos(4*u));
+            let z = 6 * Math.pow(Math.sin(u), 3) * Math.sin(v);
+
+            particles.push({
+                x, y, z,
+                baseX: x, baseY: y, baseZ: z,
+                phase: Math.random() * Math.PI * 2,
+            });
+        }
+
+        let angleX = 0, angleY = 0;
+        let targetAngleX = 0, targetAngleY = 0;
+        let isDragging = false;
+        let startX = 0, startY = 0;
+
+        function startDrag(e) {
+            isDragging = true;
+            startX = e.clientX || (e.touches && e.touches[0].clientX);
+            startY = e.clientY || (e.touches && e.touches[0].clientY);
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            const currentX = e.clientX || (e.touches && e.touches[0].clientX);
+            const currentY = e.clientY || (e.touches && e.touches[0].clientY);
+
+            targetAngleY += (currentX - startX) * 0.005;
+            targetAngleX -= (currentY - startY) * 0.005;
+
+            startX = currentX;
+            startY = currentY;
+        }
+
+        function stopDrag() {
+            isDragging = false;
+        }
+
+        window.addEventListener("mousedown", startDrag);
+        window.addEventListener("mousemove", drag);
+        window.addEventListener("mouseup", stopDrag);
+
+        window.addEventListener("touchstart", startDrag, { passive: true });
+        window.addEventListener("touchmove", drag, { passive: true });
+        window.addEventListener("touchend", stopDrag);
+
+        let time = 0;
+        function render() {
+            time += 0.02;
+
+            if (!isDragging) {
+                targetAngleY += 0.002;
+            }
+
+            angleX += (targetAngleX - angleX) * 0.1;
+            angleY += (targetAngleY - angleY) * 0.1;
+
+            const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
+            const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
+
+            const scale = Math.min(window.innerWidth, window.innerHeight) / 50;
+
+            for (let i = 0; i < TOTAL_POINTS; i++) {
+                const p = particles[i];
+
+                const pulse = 1 + Math.sin(time * 2 + p.phase) * 0.05;
+
+                let x = p.baseX * pulse * scale;
+                let y = -p.baseY * pulse * scale;
+                let z = p.baseZ * pulse * scale;
+
+                let rx = x * cosY + z * sinY;
+                let ry = y;
+                let rz = -x * sinY + z * cosY;
+
+                let finalX = rx;
+                let finalY = ry * cosX - rz * sinX;
+                let finalZ = ry * sinX + rz * cosX;
+
+                const fov = 800;
+                const distance = fov / (fov + finalZ);
+
+                const opacity = Math.max(0.1, (finalZ + 400) / 800);
+
+                const el = nodes[i];
+
+                el.style.transform = `translate3d(${finalX * distance}px, ${finalY * distance}px, 0) scale(${distance})`;
+                el.style.opacity = opacity;
+
+                el.style.zIndex = Math.floor(finalZ + 1000);
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        requestAnimationFrame(render);
+    </script>
+</body>
+</html>
